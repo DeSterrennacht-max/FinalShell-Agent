@@ -2,7 +2,7 @@
 
 **0.1.0-vm.1 · 仅限离线虚拟机**
 
-另有独立的 [Mac 实机回环验证](docs/macos-local.md)。实机一次性密钥已通过，真实 1Password 签名请求超时，Touch ID 尚未验收。下文描述原虚拟机版。
+另有独立的 [Mac 实机回环验证](docs/macos-local.md)。2026-12-18 已在 Mac 的临时副本中通过真实 1Password 和 Touch ID 登录本机测试服务，并验证原生终端和 SFTP 列目录。尚未安装到日常客户端。下文描述原虚拟机版。
 
 在 FinalShell 4.6.5 的原生连接管理器中双击预设公钥连接，插件通过 SSH Agent 协议请求指定 Ed25519 身份签名。原生终端和文件面板共用该连接。已在 ARM64 Linux 虚拟机用临时 OpenSSH Agent 与签名决策模拟器验证。真实 1Password、Touch ID、macOS 客户端和真实服务器均未接入。
 
