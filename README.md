@@ -1,6 +1,14 @@
 # FinalShell SSH Agent 进程内扩展
 
-**0.1.0-vm.1 · 仅限离线虚拟机**
+## macOS 1.0.0-rc.1 · 本地候选版
+
+[安装与使用](release/使用说明.md) · [隔离验收和复测方法](docs/mac-rc1.md) · [本地安装包](build/FinalShell-Agent-1.0.0-rc.1-macOS-arm64.zip) · [校验文件](build/FinalShell-Agent-1.0.0-rc.1-macOS-arm64.zip.sha256)
+
+Apple 芯片 Mac 可通过独立入口加载非官方进程内扩展。使用 FinalShell 菜单选择 SSH 目标及 1Password 的公钥指纹。程序仅核对并加载匹配的本机核心，另建专用配置。可移出插件入口并恢复旧版。安装包和测试截图只在本机交付。
+
+候选版只用临时 Agent 做隔离测试。请勿将此前原型的一次 Touch ID 实测视作 RC1 的完整验收。未公证，尚未安装到日常环境。
+
+## 早期原型 0.1.0-vm.1 · 仅限离线虚拟机
 
 另有独立的 [Mac 实机回环验证](docs/macos-local.md)。2026-12-18 已在 Mac 的临时副本中通过真实 1Password 和 Touch ID 登录本机测试服务，并验证原生终端和 SFTP 列目录。尚未安装到日常客户端。下文描述原虚拟机版。
 
