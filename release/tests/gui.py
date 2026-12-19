@@ -27,7 +27,12 @@ async def case(mode):
     agent=root/'Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock'
     real=root/'test.sock'
     conn=profile/'Library/FinalShell/conn'
-    for p in (agent.parent,conn,tmp,root/'files',inp/'lib-run'):p.mkdir(parents=True)
+    # 'alias': the agent folder is a symlink to another folder. The plugin must refuse it.
+    elsewhere=root/'elsewhere'
+    for p in (agent.parent.parent if mode=='alias' else agent.parent,conn,tmp,root/'files',inp/'lib-run'):p.mkdir(parents=True)
+    if mode=='alias':
+        elsewhere.mkdir()
+        agent.parent.symlink_to(elsewhere,target_is_directory=True)
     (root/'blocked').write_text('deny')
     (root/'files/loop-only.txt').write_text('loop')
     shutil.copyfile(rt/'appinput/client.bin',inp/'finalshell.jar')
@@ -112,6 +117,11 @@ async def case(mode):
         java=jre/'bin/java'
         policy=(project/'mac-loop/client.sb').read_text().replace('localhost:54982',f'localhost:{port}').replace('(subpath (param "HOME"))','(subpath (param "STATE"))')
         vars={'ROOT':root,'INPUT':inp,'TEMP':tmp,'JDK':jre,'JAVA':java,'SOCK':agent,'STATE':state}
+        if mode=='alias':
+            # Let the sandbox reach the redirected socket, so only the plugin's own check can stop it.
+            vars['SOCK']=elsewhere/'agent.sock';vars['ALIAS']=agent
+            policy=policy.replace('(remote unix-socket (path (param "SOCK")))','(remote unix-socket (path (param "SOCK"))) (remote unix-socket (path (param "ALIAS")))')
+            assert '(param "ALIAS")' in policy
         params=[v for k,x in vars.items() for v in ('-D',k+'='+str(x))]
         cp=':'.join(str((inp if 'finalshell' in k or 'bcprov' in k else jars)/k) for k in ('FSAgent.jar','asm-9.8.jar','jsch-2.28.9.jar','finalshell.jar','lib-run/bcprov.jar'))
         cmd=['/usr/bin/sandbox-exec',*params,'-p',policy,java,'-XX:-UsePerfData','-Xmx768m','-Duser.home='+str(profile),
@@ -136,7 +146,7 @@ async def case(mode):
             if mode in ('bad-pin','unbound','password-block'):passed=passed and not events
             if mode=='denied':passed=passed and events.count('denied')==1
             if mode=='missing':passed=passed and events==['list']
-            if mode=='offline':passed=passed and not events
+            if mode in ('offline','alias'):passed=passed and not events
             if mode=='rejected':passed=passed and events[0:2]==['list','offer'] and set(events)=={'list','offer'}
         if mode=='editor':
             if (state/'editor.png').exists():shutil.copyfile(state/'editor.png',envroot/'editor.png')
@@ -151,5 +161,5 @@ async def case(mode):
         if p.poll() is None:p.terminate();p.wait(timeout=4)
 if __name__=='__main__':
     compile_pilot()
-    tests=sys.argv[1:] or ['editor','cancel-pin','ed','rsa','rejected','offline','unbound','missing','bad-pin','password-block','denied']
+    tests=sys.argv[1:] or ['editor','cancel-pin','ed','rsa','rejected','offline','unbound','missing','bad-pin','password-block','denied','alias']
     sys.exit(0 if all([asyncio.run(case(s)) for s in tests]) else 1)

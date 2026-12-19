@@ -1,12 +1,16 @@
 # FinalShell SSH Agent 进程内扩展
 
-## macOS 1.0.0-rc.1 · 本地候选版
+## macOS 1.0.0 · 本机自用的正式版
 
-[安装与使用](release/使用说明.md) · [隔离验收和复测方法](docs/mac-rc1.md) · [本地安装包](build/FinalShell-Agent-1.0.0-rc.1-macOS-arm64.zip) · [校验文件](build/FinalShell-Agent-1.0.0-rc.1-macOS-arm64.zip.sha256)
+[安装与使用](release/使用说明.md)。安装包为 `build/FinalShell-Agent-1.0.0-macOS-arm64.zip`，同目录有校验文件。`build/` 不纳入版本控制。
 
-Apple 芯片 Mac 可通过独立入口加载非官方进程内扩展。使用 FinalShell 菜单选择 SSH 目标及 1Password 的公钥指纹。程序仅核对并加载匹配的本机核心，另建专用配置。可移出插件入口并恢复旧版。安装包和测试截图只在本机交付。
+Apple 芯片 Mac 可通过独立入口加载非官方进程内扩展。在 FinalShell 菜单中按主机、端口和用户名绑定 1Password 的公钥。双击连接后由 1Password 弹窗授权签名，私钥不进入 FinalShell。程序只加载摘要匹配的本机 FinalShell 核心，使用独立资料目录，不修改原版程序和原有配置。可卸载并恢复。包采用本机临时签名，未公证，不对外分发。
 
-[RC1 真实授权验收](docs/mac-rc1-1password.md)已通过本机回环登录。本人确认使用 Touch ID，原生终端和 SFTP 列目录可用。多密钥选择使用一把真实密钥和一把临时密钥。尚未验证两把真实保险库密钥。未公证，未安装到日常环境。
+**构建与自动检查**　`release/package.sh` 和 `release/archive.sh` 构建并打包。`release/tests/transform.sh` 做不启动客户端的静态检查，`release/tests/lifecycle.sh` 检查安装与恢复，`release/tests/gui.py` 在沙盒里用临时密钥跑界面场景。命令和所需环境见 [候选版验收记录](docs/mac-rc1.md) 的「本地复测」。
+
+**真实授权测试**　由本人从访达启动程序并操作，配合只监听本机的 `release/tests/loopback_server.py`。不由脚本或自动化工具拉起，因为 1Password 在判断发起请求的应用不在前台时不弹窗。
+
+以下各节和 `docs/` 中的候选版文档是历史记录。
 
 ## 早期原型 0.1.0-vm.1 · 仅限离线虚拟机
 

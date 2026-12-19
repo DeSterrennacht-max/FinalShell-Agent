@@ -23,9 +23,12 @@ func run() throws {
     let same=source.path==manager.target.path
     let copy="原 FinalShell 保持不变。插件版有独立连接列表，首次使用请新建连接，选择公钥认证并按 ⇧⌘K 绑定 1Password 密钥。"
     let fallback="专用连接资料和密钥绑定将保留，日后可从安装包恢复。"
-    let version=try manager.checkedVersion(source)
+    _=try manager.checkedVersion(source)
+    let version=manager.label(source)
     let previous=try? manager.recent()
-    let prior=previous.flatMap{try? manager.checkedVersion($0)}
+    let prior=previous.flatMap{(try? manager.checkedVersion($0)) != nil ? manager.label($0) : nil}
+    if installed {_=try manager.checkedVersion(manager.target)}
+    let current=installed ? manager.label(manager.target) : ""
     var options=[String]()
     if installed {
         options=["启动 FinalShell"]
@@ -37,13 +40,13 @@ func run() throws {
         if prior != nil {options.append("恢复已卸载版本")}
     }
     options.append("退出")
-    let heading=installed ? "FinalShell Agent  ·  已安装 "+(try manager.checkedVersion(manager.target)) : "安装 FinalShell Agent"
-    let body="本地候选版 RC3 · Apple 芯片 Mac · "+version+"\n\n"+copy
+    let heading=installed ? "FinalShell Agent  ·  已安装 "+current : "安装 FinalShell Agent"
+    let body=(same ? "当前打开的就是已安装的版本" : "此安装包为 "+version)+" · Apple 芯片 Mac\n\n"+copy
     let index=message(heading,body,options)
     guard options.indices.contains(index) else{return}
     switch options[index] {
     case "安装到我的应用程序","安装此版本":
-        if installed && message("更新插件至 "+version+"？","当前插件将保留为可恢复的版本。",["取消","确认更新"],caution:true) != 1 {return}
+        if installed && message("更新插件至 "+version+"？","当前已安装 "+current+"，将保留为可恢复的版本。",["取消","确认更新"],caution:true) != 1 {return}
         try manager.install(from:source)
         inform("已安装 FinalShell Agent","打开个人应用程序目录中的 FinalShell Agent 即可使用。\n\n"+copy)
     case "卸载并恢复原版":

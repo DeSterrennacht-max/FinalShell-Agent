@@ -58,7 +58,7 @@ public final class Pilot {
                 for(Component item:nodes(w))if(item instanceof JLabel text){
                     String msg=String.valueOf(text.getText());
                     if(msg.contains("主机指纹不匹配"))complete("bad-pin");
-                    if(msg.contains("找不到已绑定"))complete(mode.equals("offline")?"offline":"missing");
+                    if(msg.contains("找不到已绑定"))complete(Set.of("offline","alias").contains(mode)?mode:"missing");
                     if(msg.contains("服务器未接受"))complete("rejected");
                     if(msg.contains("未返回签名"))complete("denied");
                     if(msg.contains("请在 FinalShell"))complete("password-block");

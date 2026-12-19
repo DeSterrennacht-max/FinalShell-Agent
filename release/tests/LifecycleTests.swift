@@ -37,6 +37,10 @@ import Darwin
         try require(try lifecycle.checkedVersion(lifecycle.target)=="0.9.9","install")
         try lifecycle.install(from:fresh)
         try require(try lifecycle.checkedVersion(lifecycle.target)=="1.0.0","upgrade")
+        let build=NSDictionary(contentsOf:fresh.appendingPathComponent("Contents/Info.plist"))?["CFBundleVersion"] as? String ?? ""
+        try require(!build.isEmpty && lifecycle.label(lifecycle.target)=="1.0.0（构建 \(build)）" &&
+                    lifecycle.label(old)=="0.9.9（构建 \(build)）" && lifecycle.label(named("missing"))=="未知版本",
+                    "version label shows the build number")
         try denied("modified package blocked"){try lifecycle.install(from:invalid)}
         try require(try lifecycle.checkedVersion(lifecycle.target)=="1.0.0","failed update preserves active build")
         try lifecycle.restore()

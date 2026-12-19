@@ -8,11 +8,13 @@ public final class AgentSource {
     public record Choice(String algorithm,String fingerprint){
         @Override public String toString(){return (algorithm.equals("ssh-ed25519")?"Ed25519":"RSA")+"   "+fingerprint;}
     }
-    private final Path socket;
-    public AgentSource(Path home){socket=home.resolve(RELATIVE);}
+    private final Path home, socket;
+    public AgentSource(Path home){this.home=home;socket=home.resolve(RELATIVE);}
     private List<Identity> keys()throws Exception{
-        if(Files.isSymbolicLink(socket)||!Files.exists(socket,LinkOption.NOFOLLOW_LINKS)||
-           ((int)Files.getAttribute(socket,"unix:mode",LinkOption.NOFOLLOW_LINKS)&0170000)!=0140000)
+        // The path must be the socket itself: no symlink at any level, and owned like the home folder.
+        if(!Files.exists(socket,LinkOption.NOFOLLOW_LINKS)||!socket.toRealPath().equals(socket)||
+           ((int)Files.getAttribute(socket,"unix:mode",LinkOption.NOFOLLOW_LINKS)&0170000)!=0140000||
+           !Files.getOwner(socket,LinkOption.NOFOLLOW_LINKS).equals(Files.getOwner(home)))
             throw new IllegalStateException("无法访问 1Password SSH Agent");
         var repo=new AgentIdentityRepository(new SSHAgentConnector(socket));
         return repo.getIdentities().stream()

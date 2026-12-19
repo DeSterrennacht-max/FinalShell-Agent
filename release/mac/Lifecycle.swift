@@ -74,6 +74,13 @@ struct Lifecycle {
         }
         return version
     }
+    // Text for dialogs. The short version alone cannot tell two builds apart.
+    func label(_ app: URL) -> String {
+        guard let obj = NSDictionary(contentsOf:app.appendingPathComponent("Contents/Info.plist")),
+              let version = obj["CFBundleShortVersionString"] as? String,
+              let build = obj["CFBundleVersion"] as? String else { return "未知版本" }
+        return version+"（构建 "+build+"）"
+    }
     func slot() throws -> URL {
         let id=String(format:"%020lld-",Int64(Date().timeIntervalSince1970*1000000))+UUID().uuidString
         let folder=backups.appendingPathComponent(id)
