@@ -4,6 +4,8 @@
 
 [使用说明](../release/使用说明.md) · [隔离窗口截图](../build/FinalShell-Agent-RC1-editor.png) · [安装包](../build/FinalShell-Agent-1.0.0-rc.1-macOS-arm64.zip) · [SHA-256](../build/FinalShell-Agent-1.0.0-rc.1-macOS-arm64.zip.sha256)
 
+本页记录首次打包和临时 Agent 验收。后续直接使用该安装包的结果见 [RC1 在本机隔离环境中的 1Password 验收](mac-rc1-1password.md)。
+
 ## 验收对象
 
 通过独立启动管理器加载的非官方 Java 扩展。只改本次进程中的 SSH 会话处理，原应用入口和文件保留。客户端核心取自隔离的 macOS Arm 4.6.5 样本。未尝试安装到用户目录或启动日常应用。Apple 芯片 macOS 14 为编译目标，未在 14 上验收。

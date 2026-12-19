@@ -32,6 +32,7 @@ public final class Pilot {
     static String pin;
     static boolean opened,selected,accepted,done,menu;
     static String mode=System.getProperty("it.mode");
+    static boolean enrollment=Set.of("mixed","inspect","touch").contains(mode);
     static Path base=Path.of(System.getProperty("fsagent.base"));
     static void complete(String why){System.out.println("RESULT "+why);Runtime.getRuntime().halt(0);}
     static long lastOpen;
@@ -42,7 +43,7 @@ public final class Pilot {
             if("首次绑定 · 核对服务器身份".equals(title(w)) && w instanceof JDialog && !trust){
                 var components=nodes(w);
                 if(!components.stream().anyMatch(c->c instanceof JTextArea a&&a.getText().contains(pin)))fail("bad first pin");
-                boolean yes="editor".equals(mode);
+                boolean yes="editor".equals(mode)||"touch".equals(mode)||"mixed".equals(mode);
                 String answer=yes?"已核对，保存并继续":"取消连接";
                 for(Component c:components)if(c instanceof JButton b&&answer.equals(b.getText())){
                     System.out.println("CHECK first host verified");trust=true;b.doClick();
@@ -93,14 +94,17 @@ public final class Pilot {
                }
             }
             if(!menu)continue;
-            if("editor".equals(mode)&&!edited){
+            if(("editor".equals(mode)||enrollment)&&!edited){
                 if(!editing){
                     var bar=((JFrame)f).getJMenuBar();
                     for(int i=0;i<bar.getMenuCount();i++)if(bar.getMenu(i)!=null&&"1Password".equals(bar.getMenu(i).getText())){
                         editing=true;bar.getMenu(i).getItem(0).doClick();return;
                     }
                 }
-                try{edited=fsagent.Editor.exercise();}catch(Throwable e){e.printStackTrace();fail("editor");}
+                try{
+                    edited=enrollment?fsagent.Editor.enrollment(mode):fsagent.Editor.exercise();
+                    if(edited && mode.equals("inspect"))complete("inspected");
+                }catch(Throwable e){e.printStackTrace();fail("editor");}
                 return;
             }
             if(!selected && (!opened||System.currentTimeMillis()-lastOpen>2500)){
@@ -138,7 +142,7 @@ public final class Pilot {
         Thread.ofPlatform().daemon(true).start(()->{
             try{
                 Thread.sleep(3600);
-                for(int i=0;i<95;i++) {
+                for(int i=0;i<("touch".equals(mode)?650:95);i++) {
 
                     SwingUtilities.invokeAndWait(Pilot::step);
                     if(i==42&&!selected) {

@@ -74,4 +74,37 @@ public final class Editor {
         }
         return false;
     }
+    // The real public key is never printed, captured in screenshots or stored in the repository.
+    public static boolean enrollment(String mode)throws Exception{
+        for(Window w:Window.getWindows())if(w instanceof KeyDialog d && w.isShowing()){
+            if(!d.refresh.isEnabled())return false;
+            var state=Path.of(System.getProperty("user.home")).getParent();
+            var a=new Target("127.0.0.1",54982,"fstest");
+            var b=new Target("127.0.0.1",54983,"fstest");
+            var store=Integration.routes();
+            if("mixed".equals(mode)){
+                require(d.keys.getItemCount()==2 && d.keys.getSelectedIndex()==-1,"two candidates");
+                String temporary=Files.readString(state.resolve("fixture.id"));
+                int ephemeral=d.keys.getItemAt(0).fingerprint().equals(temporary)?0:1;
+                require(d.keys.getItemAt(ephemeral).fingerprint().equals(temporary),"temporary key identified");
+                form(d,a.host(),"54982",a.user(),1-ephemeral);
+                form(d,b.host(),"54983",b.user(),ephemeral);
+                require(store.find(b).key().equals(temporary) && !store.find(a).key().equals(temporary),"separate assignments");
+                require(new Routes(state).all().equals(store.all()),"bindings persisted");
+                d.table.setRowSelectionInterval(0,0);
+                require(d.keys.getSelectedIndex()==1-ephemeral,"first row selection");
+                d.table.setRowSelectionInterval(1,1);
+                require(d.keys.getSelectedIndex()==ephemeral,"second row selection");
+            }else{
+                require(d.keys.getItemCount()==1 && store.all().size()==2,"direct agent and persisted pair");
+                d.table.setRowSelectionInterval(1,1);
+                require(d.keys.getSelectedIndex()==-1 && !d.save.isEnabled(),"missing temporary key not substituted");
+                d.table.setRowSelectionInterval(0,0);
+                require(d.keys.getSelectedIndex()==0 && d.keys.getItemAt(0).fingerprint().equals(store.find(a).key())
+                    && !store.find(a).key().equals(store.find(b).key()),"direct 1Password selection");
+            }
+            d.dispose();return true;
+        }
+        return false;
+    }
 }
