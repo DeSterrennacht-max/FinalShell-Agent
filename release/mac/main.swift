@@ -21,7 +21,7 @@ func inform(_ heading:String,_ body:String){_=message(heading,body,["好"])}
 func run() throws {
     let installed=manager.installed
     let same=source.path==manager.target.path
-    let copy="原 FinalShell 程序保持不变。插件版和原版共用同一份资料，服务器列表和保存的密码都在。要用指纹登录的服务器，在插件版里按 ⇧⌘K 绑定 1Password 密钥。"
+    let copy="原 FinalShell 程序保持不变。插件版和原版共用同一份资料，服务器列表和保存的密码都在。要用指纹登录的服务器，把连接的认证方法改成公钥，再按 ⇧⌘K 绑定 1Password 密钥。"
     let fallback="密钥绑定将保留，日后可从安装包恢复。服务器资料一直在原版 FinalShell 里，不受影响。"
     _=try manager.checkedVersion(source)
     let version=manager.label(source)

@@ -27,12 +27,11 @@ public final class AgentKeys implements So {
         s.P(repo);
         s.G("PreferredAuthentications","publickey");
         s.G("userauth.publickey","com.AgentPublicKey");
-        // The bundled client selects a handler from its saved authentication mode, so a
-        // connection saved with a password asks for the password handler. A bound target
-        // signs with its key there too. The saved password is never sent.
-        s.G("userauth.password","com.AgentPublicKey");
-        // Bound targets must never fall back to interactive questions.
-        for(String kind:List.of("keyboard-interactive","gssapi-with-mic"))
+        // The bundled client selects a handler from its saved authentication mode.
+        // A bound target has one way in: its connection must say public key. A connection
+        // that still says password is stopped with a notice, so what the settings show
+        // is what happens. Nothing falls back to passwords or interactive questions.
+        for(String kind:List.of("password","keyboard-interactive","gssapi-with-mic"))
             s.G("userauth."+kind,"com.DenyFallback");
     }
     static AgentKeys verified(z3 s){

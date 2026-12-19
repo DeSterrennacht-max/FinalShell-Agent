@@ -72,7 +72,7 @@ public final class Pilot {
                     if(msg.contains("找不到已绑定"))complete(Set.of("offline","alias").contains(mode)?mode:"missing");
                     if(msg.contains("服务器未接受"))complete("rejected");
                     if(msg.contains("未返回签名"))complete("denied");
-                    if(msg.contains("只用绑定的密钥登录"))complete("fallback-block");
+                    if(msg.contains("把认证方法改为"))complete("password-block");
                 }
             }
             if(title(w).contains("选择私钥")&&mode.equals("unbound"))complete("unbound");

@@ -32,8 +32,8 @@ async def case(mode):
     # 'shared': the client data lives outside the profile, which only holds a link to it.
     data=root/'Library/FinalShell' if mode=='shared' else profile/'Library/FinalShell'
     conn=data/'conn'
-    # Saved as a password connection. 'password' is not bound, 'password-mode' is.
-    saved=mode in ('password','password-mode')
+    # Saved as a password connection. 'password' is not bound, 'password-block' is.
+    saved=mode in ('password','password-block')
     # 'alias': the agent folder is a symlink to another folder. The plugin must refuse it.
     elsewhere=root/'elsewhere'
     for p in (agent.parent.parent if mode=='alias' else agent.parent,conn,tmp,root/'files',inp/'lib-run'):p.mkdir(parents=True)
@@ -164,7 +164,7 @@ async def case(mode):
             if proc.returncode is None:proc.kill();await proc.wait()
             server.close();upstream.close();await server.wait_closed();await upstream.wait_closed()
         (envroot/(mode+'.log')).write_text(out)
-        ok=mode in ('ed','rsa','editor','password-mode','shared','known-rsa-pinned')
+        ok=mode in ('ed','rsa','editor','shared','known-rsa-pinned')
         # 'known-rsa': the client keeps using the host key type it already trusts, so the pinned
         # Ed25519 fingerprint does not match and nothing is sent to the agent.
         expect='connected' if ok or mode=='password' else 'bad-pin' if mode=='known-rsa' else mode
@@ -178,7 +178,9 @@ async def case(mode):
             passed=passed and not {'list','sign','offer'}.intersection(events)
         else:
             passed=passed and not {'sign','auth','shell','sftp'}.intersection(events)
-            if mode in ('bad-pin','unbound','known-rsa'):passed=passed and not events
+            # 'password-block': bound, but the connection still says password. It is stopped with a
+            # notice; neither the agent nor the saved password is used.
+            if mode in ('bad-pin','unbound','known-rsa','password-block'):passed=passed and not events
             if mode.startswith('stall'):
                 passed=passed and events.count('stalled')==1 and 'CHECK waiting hint shown' in out and 'CHECK signing request stopped' in out
             if mode=='denied':passed=passed and events.count('denied')==1
@@ -199,5 +201,5 @@ async def case(mode):
         if p.poll() is None:p.terminate();p.wait(timeout=4)
 if __name__=='__main__':
     compile_pilot()
-    tests=sys.argv[1:] or ['editor','cancel-pin','ed','rsa','rejected','offline','unbound','missing','bad-pin','password-mode','denied','alias','shared','password','stall','stall-stop','known-rsa','known-rsa-pinned']
+    tests=sys.argv[1:] or ['editor','cancel-pin','ed','rsa','rejected','offline','unbound','missing','bad-pin','password-block','denied','alias','shared','password','stall','stall-stop','known-rsa','known-rsa-pinned']
     sys.exit(0 if all([asyncio.run(case(s)) for s in tests]) else 1)
