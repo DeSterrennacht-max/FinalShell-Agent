@@ -48,7 +48,7 @@ func run() throws {
     case "安装到我的应用程序","安装此版本":
         if installed && message("更新插件至 "+version+"？","当前已安装 "+current+"，将保留为可恢复的版本。",["取消","确认更新"],caution:true) != 1 {return}
         try manager.install(from:source)
-        inform("已安装 FinalShell Agent","打开个人应用程序目录中的 FinalShell Agent 即可使用。\n\n"+copy)
+        inform("已安装 FinalShell Agent","打开个人应用程序目录中的 FinalShell Agent 即可使用。\n\n"+copy+"\n\n解压出来的这份已经用不到了，可以把那个文件夹删掉，否则搜索时会出现两个同名程序。ZIP 请留着，日后恢复时用。")
     case "卸载并恢复原版":
         if message("卸载 FinalShell Agent？","将移出插件启动入口。原 FinalShell 可以直接使用。\n\n"+fallback,["取消","卸载并恢复"],caution:true)==1 {
             try manager.uninstall()

@@ -1,45 +1,81 @@
-# FinalShell SSH Agent 进程内扩展
+# FinalShell Agent
 
-## macOS 1.1.1 · 本机自用的正式版
+让 FinalShell 用 1Password 里的 SSH 密钥和 Touch ID 登录服务器。私钥始终留在 1Password 里，不进入 FinalShell。
 
-[安装与使用](release/使用说明.md)。安装包和校验文件在本仓库的 Releases 页。本机构建的产物放在 `build/`，该目录不纳入版本控制。
+这是非官方扩展，与 FinalShell、1Password 的开发方没有关联。安装包是为作者自己的机器构建的，按原样提供。
 
-Apple 芯片 Mac 可通过独立入口加载非官方进程内扩展。在 FinalShell 菜单中按主机、端口和用户名绑定 1Password 的公钥。双击连接后由 1Password 弹窗授权签名，私钥不进入 FinalShell。程序只加载摘要匹配的本机 FinalShell 核心，不修改原版程序文件。可卸载并恢复。包采用本机临时签名，未公证。
+当前版本 **1.1.2**　·　[下载安装包](https://github.com/DeSterrennacht-max/FinalShell-Agent/releases/latest)　·　[完整使用说明](release/使用说明.md)
 
-本仓库公开供参考。安装包是为作者自己的机器构建的，按原样提供，只适配上面写明的 FinalShell 版本。本项目与 FinalShell、1Password 的开发方没有关联。
+## 需要什么
 
-**1.1 的变化**　插件版和原版 FinalShell 共用同一份资料目录，首次启动前由管理器确认并完整备份。1Password 没有回应时先提示，90 秒后停止本次连接。1.0.0 使用独立资料目录。
+- Apple 芯片的 Mac，macOS 14 或更新。
+- 装在「应用程序」里的 FinalShell 4.6.5。其他版本会被拒绝启动，原版不受影响。
+- 1Password 桌面版，并已开启 SSH Agent。
+- 服务器已经授权你在 1Password 里的那把公钥。
 
-**绑定与连接设置**　已绑定的目标只在连接的认证方法为公钥时用密钥登录。认证方法还是密码的已绑定连接会被拦下并提示去改，保存的密码不发送。1.1.0 曾让这种连接直接用密钥登录，设置页显示与实际不一致，1.1.1 改回。
+## 安装
 
-**构建与自动检查**　`release/package.sh` 和 `release/archive.sh` 构建并打包。`release/tests/transform.sh` 做不启动客户端的静态检查，`release/tests/lifecycle.sh` 检查安装、恢复和资料共用，`release/tests/gui.py` 在沙盒里用临时密钥跑界面场景。命令和所需环境见 [候选版验收记录](docs/mac-rc1.md) 的「本地复测」。
+1. 打开 [Releases 页](https://github.com/DeSterrennacht-max/FinalShell-Agent/releases/latest)，下载 `FinalShell-Agent-版本号-macOS-arm64.zip`，双击解压。
+2. 退出正在运行的 FinalShell。
+3. 打开解压出的 **FinalShell Agent**，点 **安装到我的应用程序**。已经装过旧版时，这个按钮叫 **安装此版本**。
+4. 看到「已安装 FinalShell Agent」就装好了。程序在个人应用程序目录 `~/Applications`，在启动台或聚焦搜索里搜 FinalShell Agent 就能找到。
+5. 解压出来的文件夹可以删掉，否则搜索时会出现两个同名程序。ZIP 留着，以后恢复时用。
 
-**真实授权测试**　由本人从访达启动程序并操作，配合只监听本机的 `release/tests/loopback_server.py`。不由脚本或自动化工具拉起，因为 1Password 在判断发起请求的应用不在前台时不弹窗。
+安装包没有经过 Apple 公证，从网上下载后 macOS 可能会拦下。只在你核对过校验值、并且信任这份构建时，才到「系统设置 → 隐私与安全性」里选择仍要打开。也可以按下文从源码自己构建。
 
-以下各节和 `docs/` 中的候选版文档是历史记录。
+## 开始使用
 
-## 早期原型 0.1.0-vm.1 · 仅限离线虚拟机
+1. 打开 **FinalShell Agent**，点 **启动 FinalShell**。以后都从这里进入。
+2. 第一次启动会问是否与原版 FinalShell 共用资料。点 **备份并共用**，它会先把原版资料完整备份，再让两边使用同一份服务器列表。
+3. 没有绑定的服务器和原来一样，用保存的密码或私钥登录。
 
-另有独立的 [Mac 实机回环验证](docs/macos-local.md)。2026-12-18 已在 Mac 的临时副本中通过真实 1Password 和 Touch ID 登录本机测试服务，并验证原生终端和 SFTP 列目录。尚未安装到日常客户端。下文描述原虚拟机版。
+### 让一台服务器改用指纹登录
 
-在 FinalShell 4.6.5 的原生连接管理器中双击预设公钥连接，插件通过 SSH Agent 协议请求指定 Ed25519 身份签名。原生终端和文件面板共用该连接。已在 ARM64 Linux 虚拟机用临时 OpenSSH Agent 与签名决策模拟器验证。真实 1Password、Touch ID、macOS 客户端和真实服务器均未接入。
+1. 编辑这台服务器的连接，把认证方法改成 **公钥**，私钥留空，保存。
+2. 按 **⇧⌘K**，点 **新增绑定**，填入同样的主机、端口和用户名，选择 1Password 里的密钥，保存。
+3. 双击连接，在 1Password 弹出的窗口里按指纹。
 
-## 当前交付
+更换密钥、解除绑定和各种提示的处理见[完整使用说明](release/使用说明.md)。
 
-- `src/NativeAgent.java` 在启动时核对实验环境和应用摘要，只为目标会话配置公钥处理器。
-- `src/AgentKeys.java` 用目标用户名、回环地址、端口、主机公钥和用户公钥限定请求。只查询身份和请求签名。
-- `src/AgentPublicKey.java` 将选中的身份交给内置 SSH 库的公钥认证流程。认证必须得到服务端确认。
-- `build/native-vm.jar` 是虚拟机启动扩展，`build/SHA256SUMS` 包含校验值。它需要虚拟机内的测试启动器、JDK 21、ASM 和 JSch。不要放入日常客户端。
-- [验收报告](docs/verification.md) 与 [测试画面](build/terminal.png) 记录了实际范围。二进制、截图、镜像和临时日志均只留在本地。
+## 卸载
 
-## 隔离与复测
+1. 退出插件版的 FinalShell。
+2. 打开 **FinalShell Agent**，点 **卸载并恢复原版**，再确认。
+3. 之后直接打开原版 FinalShell 使用。服务器资料一直在原版自己的目录里，不受影响。
 
-在具备 Apple Silicon、Virtualization.framework、Swift 编译器和 Python 3 的 Mac 上，从项目根目录运行 `sh vm/test.sh`。只复测成功和拒签时可运行 `sh vm/test.sh allow deny`。默认使用本机 `.offline/` 中经摘要校验的内核和基础镜像，每个场景都新建一台内存虚拟机。主机脚本不运行 Java，不启动 FinalShell，不调用 SSH，也不读取现有连接资料。完整测试产物写入该次临时目录的 `build/verified/`。
+卸载只移走程序入口，会保留密钥绑定、资料备份和一份可恢复的程序。想彻底清除，再把 `~/Library/Application Support/FinalShellAgent` 这个文件夹移到废纸篓。里面有首次共用前的资料备份，确认不需要再删。删除它不会动到原版 FinalShell 的资料。
 
-基础镜像约 280 MiB，未纳入版本控制，不随源码发布。只有明确设置 `INCLUDE_INPUTS` 才重新下载和验证 Alpine 软件包。重建需要 Python cryptography、zstd 和四个与 `vm/image.py` 固定摘要匹配的输入文件。输入目录内分别为 `appinput/finalshell.jar`、`appinput/lib-run/bcprov.jar`、`lib/asm-9.8.jar` 和 `lib/jsch-2.28.9.jar`。镜像生成器只读取指定文件。测试机不设置网卡、共享目录、持久磁盘或宿主机通信套接字，串口只输出。每次启动后在机内生成密钥，关机后密钥随内存释放。
+认证方法改成公钥的连接，在原版 FinalShell 里要改回密码才能用密码登录。
 
-## 使用边界
+卸载后想重新启用：打开安装包里的 **FinalShell Agent**，点 **恢复已卸载版本**。
 
-这是依赖特定构建内部接口的非官方 Java 启动扩展。保持原生主机密钥验证，额外核对预设主机公钥。没有修改厂商程序包。版本或测试环境不符时拒绝加载。当前仅支持虚拟机内指定的合成公钥连接。测试用 SSH 服务只回显固定内容并提供样本文件，忽略系统命令。
+## 它怎么工作，改了什么
 
-日常使用还需要在另一套独立 macOS 测试环境中，使用专用测试账号和测试保险库验证真实授权、拒绝授权、密钥选择和客户端兼容性。不能将当前 JAR 当作可安装的 macOS 插件。
+- 通过独立入口启动 FinalShell，并在启动时加载扩展。原版 FinalShell 的程序文件不改动，直接打开原版时一切照旧。
+- 只加载文件摘要匹配的 FinalShell 4.6.5 核心，对不上就拒绝启动。
+- 按「主机 + 端口 + 用户名」绑定密钥。已绑定的服务器只用这把密钥登录，不会退回密码。绑定同时记住服务器的主机指纹，对不上就拦下。
+- 插件版和原版共用同一份资料目录 `~/Library/FinalShell`，两者不能同时运行。
+- 1Password 没有回应时，15 秒后提示去哪里找授权请求，90 秒后停止本次连接。
+
+## 已知限制
+
+- 只适配 Apple 芯片 Mac 上的 FinalShell 4.6.5。FinalShell 更新后需要重新适配。
+- 1Password 判断发起请求的应用不在前台时不弹指纹窗口。请从访达或启动台打开程序，并在它的窗口里操作。
+- 传文件时 FinalShell 会另开一条连接。1Password 设为每次批准时，会多按一次指纹。
+- 服务器在公钥之外还要求第二步验证时无法登录。
+- 安装包采用本机临时签名，未公证。
+
+## 从源码构建和测试
+
+`release/package.sh` 和 `release/archive.sh` 构建并打包。`release/tests/transform.sh` 做不启动客户端的静态检查，`release/tests/lifecycle.sh` 检查安装、恢复和资料共用，`release/tests/gui.py` 在沙盒里用临时密钥跑界面场景。命令和所需环境见[候选版验收记录](docs/mac-rc1.md)的「本地复测」。构建需要自行准备 FinalShell 核心文件、JDK、ASM 和 JSch，仓库里不含这些文件。本机构建的产物放在 `build/`，该目录不纳入版本控制。
+
+接入真实 1Password 的测试由人从访达启动程序并操作，配合只监听本机的 `release/tests/loopback_server.py`。不由脚本拉起，因为 1Password 在判断发起请求的应用不在前台时不弹窗。
+
+## 版本记录
+
+- **1.1.2**　使用说明重新编排，安装完成时提示可以删掉解压出来的文件夹。登录行为与 1.1.1 相同。
+- **1.1.1**　已绑定的服务器要把连接的认证方法设为公钥，仍是密码的连接会被拦下并提示。
+- **1.1.0**　与原版 FinalShell 共用同一份资料。1Password 没有回应时提示并超时。
+- **1.0.0**　第一个正式版，使用独立的资料目录。
+
+候选版和早期原型的记录在 [`docs/`](docs/) 里，其中[虚拟机原型的说明](docs/prototype-0.1.0-vm.md)原先写在本页。
