@@ -27,6 +27,8 @@ PAYLOAD="$OUT/FinalShell Agent.app/Contents"
 RES="$PAYLOAD/Resources"
 mkdir -p "$PAYLOAD/MacOS" "$RES"
 xcrun swiftc -O -target arm64-apple-macos14.0 -module-cache-path "$CACHE" release/mac/Lifecycle.swift release/mac/main.swift -o "$PAYLOAD/MacOS/Manager"
+xcrun swiftc -emit-library -O -target arm64-apple-macos14.0 -module-cache-path "$CACHE" release/mac/AgentFocus.swift -o "$RES/AgentFocus.dylib"
+codesign --force --sign - --timestamp=none "$RES/AgentFocus.dylib"
 cp "$M/FSAgent.jar" "$RT/lib/asm-9.8.jar" "$RT/lib/jsch-2.28.9.jar" "$M/Agent.icns" "$RES/"
 cp -Rc "$M/runtime" "$RES/runtime"
 cp -Rc release/notices "$RES/Notices"
@@ -45,7 +47,7 @@ cat > "$PAYLOAD/Info.plist" <<'INFO'
 <key>CFBundleIconFile</key><string>Agent</string>
 <key>CFBundleName</key><string>FinalShell Agent</string>
 <key>CFBundleDisplayName</key><string>FinalShell Agent</string>
-<key>CFBundleVersion</key><string>10001</string>
+<key>CFBundleVersion</key><string>10002</string>
 <key>CFBundleShortVersionString</key><string>1.0.0</string>
 <key>FSAgentProduct</key><string>FSAgent.local.v1</string>
 <key>CFBundlePackageType</key><string>APPL</string>

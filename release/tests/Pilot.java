@@ -28,7 +28,8 @@ public final class Pilot {
     static String title(Window w){
         return w instanceof Frame f?f.getTitle():w instanceof Dialog d?d.getTitle():"";
     }
-    static boolean editing,edited,trust;
+    static int focusAttempts;
+    static boolean waiting,editing,edited,trust;
     static String pin;
     static boolean opened,selected,accepted,done,menu;
     static String mode=System.getProperty("it.mode");
@@ -40,6 +41,33 @@ public final class Pilot {
         for(Window w:Window.getWindows()){
             if(!w.isShowing())continue;
             if(w.getClass().getName().equals("iw") && title(w).contains("帮助")){w.dispose();continue;}
+            if(title(w).startsWith("连接授权 · FinalShell Agent")){
+                for(Component c:nodes(w))if(c instanceof JButton b && "继续登录".equals(b.getText())){
+                    if(!mode.equals("touch")&&!w.isFocused() && ++focusAttempts%12==1){
+                        System.out.println("CHECK request test focus "+w.isActive()+" "+b.isEnabled());
+                        if(Desktop.isDesktopSupported()&&Desktop.getDesktop().isSupported(Desktop.Action.APP_REQUEST_FOREGROUND))
+                            Desktop.getDesktop().requestForeground(true);
+                        w.toFront();w.requestFocus();
+                    }
+                    if(!mode.equals("touch")&&w.isFocused()){
+                        b.doClick();
+                        if(!b.isEnabled())System.out.println("CHECK foreground proceed");
+                    }
+                    return;
+                }
+            }
+            if(title(w).startsWith("连接授权 · FinalShell Agent") && !waiting){
+                waiting=true;
+                System.out.println("CHECK waiting indicator");
+                if("stalled".equals(mode)||"slow".equals(mode)){
+                    for(Component c:nodes(w))if(c instanceof JButton b && "未见弹窗？".equals(b.getText())){
+                        b.doClick();System.out.println("CHECK show without replay");break;
+                    }
+                    if("stalled".equals(mode))for(Component c:nodes(w))if(c instanceof JButton b && "停止等待".equals(b.getText())){
+                        b.doClick();var end=new javax.swing.Timer(1800,e->complete("stalled"));end.setRepeats(false);end.start();return;
+                    }
+                }
+            }
             if("首次绑定 · 核对服务器身份".equals(title(w)) && w instanceof JDialog && !trust){
                 var components=nodes(w);
                 if(!components.stream().anyMatch(c->c instanceof JTextArea a&&a.getText().contains(pin)))fail("bad first pin");
@@ -60,6 +88,7 @@ public final class Pilot {
                     if(msg.contains("主机指纹不匹配"))complete("bad-pin");
                     if(msg.contains("找不到已绑定"))complete(mode.equals("offline")?"offline":"missing");
                     if(msg.contains("服务器未接受"))complete("rejected");
+                    if(msg.contains("授权超时"))complete("expiry");
                     if(msg.contains("未返回签名"))complete("denied");
                     if(msg.contains("请在 FinalShell"))complete("password-block");
                 }
@@ -107,6 +136,7 @@ public final class Pilot {
                 }catch(Throwable e){e.printStackTrace();fail("editor");}
                 return;
             }
+            if(mode.equals("inspect"))return;
             if(!selected && (!opened||System.currentTimeMillis()-lastOpen>2500)){
                 for(var c:nodes(f)){
                     if((c instanceof JLabel j && "\uf115".equals(j.getText())) ||
@@ -142,7 +172,7 @@ public final class Pilot {
         Thread.ofPlatform().daemon(true).start(()->{
             try{
                 Thread.sleep(3600);
-                for(int i=0;i<("touch".equals(mode)?650:95);i++) {
+                for(int i=0;i<(Set.of("touch","expiry").contains(mode)?650:95);i++) {
 
                     SwingUtilities.invokeAndWait(Pilot::step);
                     if(i==42&&!selected) {

@@ -68,9 +68,11 @@ public final class AgentKeys implements So {
             requireBound();
             if(!AgentPublicKey.allowed(choice.algorithm()).contains(algorithm)||!signed.compareAndSet(false,true))
                 throw new SecurityException("Invalid or repeated signing request");
-            byte[] answer=key.getSignature(request,algorithm);
-            if(answer==null||answer.length==0)
-                throw Integration.reject("1Password 未返回签名。已停止本次连接，请准备好后重新连接。");
+            byte[] answer=Approval.request(authorized,()->{
+                requireBound();
+                return key.getSignature(request,algorithm);
+            });
+            requireBound();
             return answer;
         }
         @Override public byte[] H(byte[] request){return Y(request,choice.algorithm());}

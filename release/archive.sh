@@ -4,7 +4,7 @@ umask 077
 cd "$(dirname "$0")/.."
 : "${M:?set private staging directory}"
 source_dir=$(cat "$M/current")
-name="FinalShell-Agent-1.0.0-rc.1-macOS-arm64"
+name="FinalShell-Agent-1.0.0-rc.2-macOS-arm64"
 drop=$(mktemp -d "$M/drop.XXXXXXXX")
 root="$drop/$name"
 mkdir "$root" "$drop/extracted"
@@ -26,7 +26,7 @@ assert not any(name.startswith("/") or ".." in name.split("/") for name in z.nam
 root=pathlib.Path(sys.argv[2])
 assert all(f.resolve().is_relative_to(root) for f in root.rglob('*'))
 res=root/'FinalShell Agent.app/Contents/Resources'
-assert set(f.name for f in res.iterdir())=={'Agent.icns','Notices','FSAgent.jar','jsch-2.28.9.jar','asm-9.8.jar','runtime'}
+assert set(f.name for f in res.iterdir())=={'Agent.icns','AgentFocus.dylib','Notices','FSAgent.jar','jsch-2.28.9.jar','asm-9.8.jar','runtime'}
 assert set(f.name for f in root.iterdir())=={'FinalShell Agent.app','使用说明.md'}
 assert not any(f.name.lower().endswith(('.pem','.key','.sock','.log','bindings.v1','config.json','bcprov.jar','finalshell.jar','pilot.jar','client.bin')) for f in root.rglob('*'))
 with zipfile.ZipFile(res/'FSAgent.jar') as plugin:

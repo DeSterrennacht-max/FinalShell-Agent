@@ -1,4 +1,4 @@
-"""Supervised RC1 local test. Never signs with the real Agent unless explicitly run with 'touch'."""
+"""Supervised RC2 local test. Never signs with the real Agent unless explicitly run with 'touch'."""
 import asyncio, hashlib, json, os, re, shutil, struct, subprocess, sys, tempfile, time, uuid
 from pathlib import Path
 from contextlib import AsyncExitStack
@@ -8,8 +8,8 @@ from gui import asyncssh, envroot, jre, project, resources, rt
 
 REL=Path('Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock')
 LIVE=Path.home()/REL
-NAME='FinalShell-Agent-1.0.0-rc.1-macOS-arm64'
-BINDINGS=envroot/'pair.v1'
+NAME='FinalShell-Agent-1.0.0-rc.2-macOS-arm64'
+BINDINGS=envroot/'rc2-pair.v1'
 def report(msg): print(msg,flush=True)
 def check(ok,reason):
     if not ok:raise RuntimeError(reason)
@@ -18,10 +18,11 @@ def verify():
     check(sys.platform=='darwin' and os.getuid()!=0,'Mac account required')
     check(re.fullmatch(r'/private/tmp/fsa\.[A-Za-z0-9]+',str(envroot)) and envroot.resolve()==envroot and
           envroot.stat().st_uid==os.getuid() and envroot.stat().st_mode&0o077==0,'Private staging directory required')
-    app=envroot/NAME/'FinalShell Agent.app'
+    app=Path((envroot/'extracted').read_text().strip())/'FinalShell Agent.app'
+    check(app.resolve()==app and app.is_relative_to(envroot) and app.parent.name==NAME,'Wrong test bundle')
     check(resources==app/'Contents/Resources' and jre==resources/'runtime','Extracted bundle required')
     subprocess.run(['/usr/bin/codesign','--verify','--deep','--strict',app],check=True,capture_output=True)
-    check(sha(resources/'FSAgent.jar')=='c6afaf62b276f1af23b35364e014e6fba392a65c6466ae06236352f1335c9973','Unverified plugin')
+    check(sha(resources/'FSAgent.jar')=='81afb6235f4746adba5f6de9fa84be5ba15a45e78dc9fb9d7ec36f661e090b5f','Unverified plugin')
     check(sha(rt/'appinput/client.bin')=='0454247139b3355d603b5039f19aca5b2300aa8841108e1e2696272d04cbe3b1','Unverified client')
     check(sha(rt/'appinput/lib-run/bcprov.jar')=='ad3ae628f4459a8fecb5c1a142b5525ce5118817414f97efd92f5448a69180ff','Unverified dependency')
     check(LIVE.is_socket() and not LIVE.is_symlink() and LIVE.stat().st_uid==os.getuid(),'No 1Password socket')
@@ -133,7 +134,7 @@ async def run(mode,stack):
     async def terminal(p):
         if not p.command:
             events.append('terminal')
-            p.stdout.write('FINALSHELL AGENT RC1 - LOCAL TEST ONLY\r\n')
+            p.stdout.write('FINALSHELL AGENT RC2 - LOCAL TEST ONLY\r\n')
             await asyncio.sleep(20)
         else:await asyncio.sleep(.3)
         p.exit(0)
@@ -144,12 +145,12 @@ async def run(mode,stack):
             async for e in super().scandir(path):yield e
     if not inspect:
         rid=uuid.uuid4().hex
-        row={'id':rid,'name':'RC1 Local Only','conection_type':100,'host':'127.0.0.1','user_name':'fstest','password':'',
+        row={'id':rid,'name':'RC2 Local Only','conection_type':100,'host':'127.0.0.1','user_name':'fstest','password':'',
              'port':port,'authentication_type':2,'auto_login':True,'encoding':'UTF-8','create_time':int(time.time()*1000),
              'accelerate':False,'enable_exec_channel':True}
         (conn/(rid+'_connect_config.json')).write_text(json.dumps(row))
         await stack.enter_async_context(await asyncssh.listen('127.0.0.1',port,config=None,server_factory=Loopback,
-            server_host_keys=[host],process_factory=terminal,sftp_factory=Files,allow_scp=False,login_timeout=125))
+            server_host_keys=[host],process_factory=terminal,sftp_factory=Files,allow_scp=False,login_timeout=145))
     java=jre/'bin/java'
     policy=(project/'mac-loop/client.sb').read_text()
     policy=policy.replace('localhost:54982',f'localhost:{port}').replace('(subpath (param "HOME"))','(subpath (param "STATE"))')
@@ -163,7 +164,7 @@ async def run(mode,stack):
     cmd=['/usr/bin/sandbox-exec',*args,'-p',policy,java,'-XX:-UsePerfData','-Xmx768m','-Duser.home='+str(home),
          '-Djava.io.tmpdir='+str(tmp),'-Djava.util.prefs.userRoot='+str(home),'-Duser.language=zh','-Duser.country=CN',
          '-Dfsagent.client='+str(inp/'finalshell.jar'),'-Dfsagent.base='+str(root),'-Dit.mode='+mode,
-         '-Xdock:name=FinalShell Agent RC1 Local Test','-javaagent:'+str(inp/'Pilot.jar'),
+         '-Xdock:name=FinalShell Agent RC2 Local Test','-javaagent:'+str(inp/'Pilot.jar'),
          '-javaagent:'+str(resources/'FSAgent.jar'),'-cp',cp,'AgentEntry']
     report('START '+mode+' (private test profile)')
     proc=await asyncio.create_subprocess_exec(*cmd,env=env,cwd=home,stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.STDOUT,limit=1024*1024)
@@ -171,7 +172,7 @@ async def run(mode,stack):
     async def monitor():
         while line:=await proc.stdout.readline():
             msg=line.decode(errors='replace').strip()
-            if msg.startswith(('CHECK ','RESULT ')) and not msg.startswith('CHECK window'):
+            if msg.startswith(('CHECK ','RESULT ','APPROVAL ')) and not msg.startswith('CHECK window'):
                 checks.append(msg)
                 if re.fullmatch('[A-Za-z0-9 ,.-]{1,100}',msg):report(msg)
     try:

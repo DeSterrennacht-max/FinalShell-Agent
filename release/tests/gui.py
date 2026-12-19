@@ -35,7 +35,7 @@ async def case(mode):
     shutil.copyfile(envroot/'Pilot.jar',inp/'Pilot.jar')
     jars=inp/'Plugin Bundle.app/Contents/Resources'
     jars.mkdir(parents=True)
-    for name in ('FSAgent.jar','asm-9.8.jar','jsch-2.28.9.jar'):shutil.copyfile(resources/name,jars/name)
+    for name in ('FSAgent.jar','asm-9.8.jar','jsch-2.28.9.jar','AgentFocus.dylib'):shutil.copyfile(resources/name,jars/name)
     env={'HOME':str(profile),'CFFIXED_USER_HOME':str(profile),'USER':'fstest','LOGNAME':'fstest',
          'TMPDIR':str(tmp)+'/', 'PATH':'/usr/bin:/bin:/sbin:/usr/sbin','LANG':'en_US.UTF-8'}
     events=[]
@@ -91,6 +91,12 @@ async def case(mode):
                 q=await packet(reader)
                 if q[4] not in (11,13):
                     events.append('INVALID');return
+                if q[4]==13 and mode in ('slow','stalled','expiry'):
+                    events.append('waiting')
+                    if mode!='slow':
+                        if await asyncio.wait_for(reader.read(1),85)==b'':events.append('closed')
+                        return
+                    await asyncio.sleep(3.5)
                 if q[4]==13 and mode=='denied':
                     events.append('denied');writer.write(bytes([0,0,0,1,5]));await writer.drain();continue
                 events.append('list' if q[4]==11 else 'sign')
@@ -108,7 +114,7 @@ async def case(mode):
             subprocess.run(['/usr/bin/ssh-add','-t','90','-'],input=key.export_private_key(),env={**env,'SSH_AUTH_SOCK':str(real)},capture_output=True,check=True)
         upstream=await asyncio.start_unix_server(proxy,str(real.with_name('disabled.sock') if mode=='offline' else agent))
         server=await asyncssh.listen('127.0.0.1',port,config=None,server_factory=Server,server_host_keys=[host],
-            process_factory=terminal,sftp_factory=Files,allow_scp=False,login_timeout=28)
+            process_factory=terminal,sftp_factory=Files,allow_scp=False,login_timeout=110)
         java=jre/'bin/java'
         policy=(project/'mac-loop/client.sb').read_text().replace('localhost:54982',f'localhost:{port}').replace('(subpath (param "HOME"))','(subpath (param "STATE"))')
         vars={'ROOT':root,'INPUT':inp,'TEMP':tmp,'JDK':jre,'JAVA':java,'SOCK':agent,'STATE':state}
@@ -120,12 +126,12 @@ async def case(mode):
             '-Dit.mode='+mode,'-Xdock:name=FS Agent · 隔离测试','-javaagent:'+str(inp/'Pilot.jar'),
             '-javaagent:'+str(jars/'FSAgent.jar'),'-cp',cp,'AgentEntry']
         proc=await asyncio.create_subprocess_exec(*cmd,env=env,cwd=profile,stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.STDOUT)
-        try:out=(await asyncio.wait_for(proc.communicate(),34))[0].decode(errors='replace')
+        try:out=(await asyncio.wait_for(proc.communicate(),110 if mode=="expiry" else 34))[0].decode(errors='replace')
         finally:
             if proc.returncode is None:proc.kill();await proc.wait()
             server.close();upstream.close();await server.wait_closed();await upstream.wait_closed()
         (envroot/(mode+'.log')).write_text(out)
-        ok=mode in ('ed','rsa','editor')
+        ok=mode in ('ed','rsa','editor','slow')
         expect='connected' if ok else mode
         passed=(proc.returncode==0 and 'CHECK sandbox' in out and 'CHECK native extension menu' in out and
                 'CHECK ephemeral host verified' in out and 'RESULT '+expect in out and not {'WRONG','INVALID'}.intersection(events))
@@ -138,6 +144,10 @@ async def case(mode):
             if mode=='missing':passed=passed and events==['list']
             if mode=='offline':passed=passed and not events
             if mode=='rejected':passed=passed and events[0:2]==['list','offer'] and set(events)=={'list','offer'}
+        if mode in ('stalled','expiry','slow'):
+            passed=passed and events.count('waiting')==1 and 'CHECK waiting indicator' in out
+            if mode!='expiry':passed=passed and 'CHECK show without replay' in out
+            if mode!='slow':passed=passed and events.count('closed')==1
         if mode=='editor':
             if (state/'editor.png').exists():shutil.copyfile(state/'editor.png',envroot/'editor.png')
             passed=passed and 'CHECK editor unbind only selected' in out and 'CHECK first host verified' in out and events.count('list')==3

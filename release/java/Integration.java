@@ -8,7 +8,7 @@ import java.util.concurrent.*;
 public final class Integration {
     private static Routes rules;
     private static AgentSource agent;
-    private static JFrame owner;
+    static JFrame owner;
     private static KeyDialog dialog;
     public static void setup(Path state, Path home)throws Exception{
         if(rules!=null)throw new IllegalStateException();
