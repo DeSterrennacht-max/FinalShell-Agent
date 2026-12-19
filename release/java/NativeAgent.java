@@ -12,9 +12,13 @@ import static org.objectweb.asm.Opcodes.*;
 public final class NativeAgent implements ClassFileTransformer {
     private static final Path APP = Path.of(System.getProperty("fsagent.client"));
     private static final String HASH = "0454247139b3355d603b5039f19aca5b2300aa8841108e1e2696272d04cbe3b1";
-    private static final String CTOR = "(Lcom/Xi;Ljava/lang/String;Ljava/lang/String;ILFs;LLs;I)V";
+    // Every way to construct a session. Both take user, host and port in slots 2, 3 and 4.
+    private static final Set<String> CTORS = Set.of(
+        "(Lcom/Xi;Ljava/lang/String;Ljava/lang/String;ILFs;LLs;I)V",
+        "(Lcom/Xi;Ljava/lang/String;Ljava/lang/String;I)V");
 
-    private static boolean constructor, connect, ready;
+    private static int constructors, bound;
+    private static boolean connect, ready;
     static void check(Path file,String sha)throws Exception{
         if(!file.isAbsolute()||Files.isSymbolicLink(file)||
            !HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file))).equals(sha))
@@ -33,8 +37,13 @@ public final class NativeAgent implements ClassFileTransformer {
         Integration.setup(state,base);
         vm.addTransformer(new NativeAgent());
         Class.forName("com.z3",false,ClassLoader.getSystemClassLoader());
-        if(!constructor||!connect)throw new SecurityException("Unsupported SSH session API");
+        if(!complete())throw new SecurityException("Unsupported SSH session API");
         ready=true;
+    }
+    // A session built through a constructor without the hook would skip the binding,
+    // so an unknown or missing constructor means the client is not supported.
+    static boolean complete(){
+        return connect&&bound==CTORS.size()&&constructors==bound;
     }
     static void requireReady(){
         if(!ready)throw new IllegalStateException("Agent missing");
@@ -50,14 +59,18 @@ public final class NativeAgent implements ClassFileTransformer {
             !origin(domain)) return null;
         ClassReader in = new ClassReader(original);
         ClassWriter out = new ClassWriter(in, ClassWriter.COMPUTE_MAXS);
+        int[] seen = {0}, hooked = {0};
+        boolean[] entry = {false};
         // Capture only the target coordinates. At connect time, configure that session's
         // identity repository and publickey handler. No change to the SSH wire exchange.
         in.accept(new ClassVisitor(ASM9, out) {
             @Override public MethodVisitor visitMethod(int access, String method, String desc,
                                                         String sig, String[] throwsTypes) {
                 MethodVisitor delegate = super.visitMethod(access, method, desc, sig, throwsTypes);
-                if (method.equals("<init>") && desc.equals(CTOR)) {
-                    constructor=true;
+                if (method.equals("<init>")) {
+                    seen[0]++;
+                    if (!CTORS.contains(desc)) return delegate;
+                    hooked[0]++;
                     return new MethodVisitor(ASM9, delegate) {
                         @Override public void visitInsn(int op) {
                             if (op == RETURN) {
@@ -73,7 +86,7 @@ public final class NativeAgent implements ClassFileTransformer {
                     };
                 }
                 if (method.equals("p") && desc.equals("(I)V")) {
-                    connect=true;
+                    entry[0]=true;
                     return new MethodVisitor(ASM9, delegate) {
                         @Override public void visitCode() {
                             super.visitCode();
@@ -85,6 +98,7 @@ public final class NativeAgent implements ClassFileTransformer {
                 return delegate;
             }
         }, 0);
+        constructors=seen[0]; bound=hooked[0]; connect=entry[0];
         return out.toByteArray();
     }
 }
