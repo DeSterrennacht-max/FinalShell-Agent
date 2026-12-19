@@ -1,0 +1,25 @@
+#!/bin/busybox sh
+export PATH=/usr/lib/jvm/java-21-openjdk/bin:/usr/bin:/bin:/usr/sbin:/sbin
+/bin/busybox mount -t devtmpfs none /dev
+exec </dev/null >/dev/hvc0 2>&1
+/bin/busybox --install -s 2>/dev/null
+echo "VM_INIT"
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mkdir -p /tmp/.X11-unix /dev/pts /dev/shm
+chmod 1777 /tmp/.X11-unix
+mount -t devpts devpts /dev/pts
+mount -t tmpfs tmpfs /dev/shm
+insmod /rng-core.ko
+insmod /virtio-rng.ko
+hostname fsvm
+ip link set lo up
+echo INTERFACES: $(ls /sys/class/net)
+if [ "$(ls /sys/class/net)" != "lo" ]; then poweroff -f; exit 1; fi
+export HOME=/home/test DISPLAY=:51 LANG=C.UTF-8
+chown -R fstest:fstest /home/test /work /run/agent
+chmod 700 /run/agent
+cd /work
+su -p fstest -s /bin/sh -c 'cd /work; sh /lab/tests/run.sh'
+echo "GUEST_EXIT=$?"
+poweroff -f

@@ -1,0 +1,15 @@
+.offline/
+build/
+*.jar
+*.log
+*.png
+*.apk
+*.class
+*.pub
+*.pem
+*.sock
+*.key
+*.tar.gz
+*.zip
+__pycache__/
+.DS_Store

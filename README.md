@@ -1,0 +1,25 @@
+# FinalShell SSH Agent 进程内扩展
+
+**0.1.0-vm.1 · 仅限离线虚拟机**
+
+在 FinalShell 4.6.5 的原生连接管理器中双击预设公钥连接，插件通过 SSH Agent 协议请求指定 Ed25519 身份签名。原生终端和文件面板共用该连接。已在 ARM64 Linux 虚拟机用临时 OpenSSH Agent 与签名决策模拟器验证。真实 1Password、Touch ID、macOS 客户端和真实服务器均未接入。
+
+## 当前交付
+
+- `src/NativeAgent.java` 在启动时核对实验环境和应用摘要，只为目标会话配置公钥处理器。
+- `src/AgentKeys.java` 用目标用户名、回环地址、端口、主机公钥和用户公钥限定请求。只查询身份和请求签名。
+- `src/AgentPublicKey.java` 将选中的身份交给内置 SSH 库的公钥认证流程。认证必须得到服务端确认。
+- `build/native-vm.jar` 是虚拟机启动扩展，`build/SHA256SUMS` 包含校验值。它需要虚拟机内的测试启动器、JDK 21、ASM 和 JSch。不要放入日常客户端。
+- [验收报告](docs/verification.md) 与 [测试画面](build/terminal.png) 记录了实际范围。二进制、截图、镜像和临时日志均只留在本地。
+
+## 隔离与复测
+
+在具备 Apple Silicon、Virtualization.framework、Swift 编译器和 Python 3 的 Mac 上，从项目根目录运行 `sh vm/test.sh`。只复测成功和拒签时可运行 `sh vm/test.sh allow deny`。默认使用本机 `.offline/` 中经摘要校验的内核和基础镜像，每个场景都新建一台内存虚拟机。主机脚本不运行 Java，不启动 FinalShell，不调用 SSH，也不读取现有连接资料。完整测试产物写入该次临时目录的 `build/verified/`。
+
+基础镜像约 280 MiB，未纳入版本控制，不随源码发布。只有明确设置 `INCLUDE_INPUTS` 才重新下载和验证 Alpine 软件包。重建需要 Python cryptography、zstd 和四个与 `vm/image.py` 固定摘要匹配的输入文件。输入目录内分别为 `appinput/finalshell.jar`、`appinput/lib-run/bcprov.jar`、`lib/asm-9.8.jar` 和 `lib/jsch-2.28.9.jar`。镜像生成器只读取指定文件。测试机不设置网卡、共享目录、持久磁盘或宿主机通信套接字，串口只输出。每次启动后在机内生成密钥，关机后密钥随内存释放。
+
+## 使用边界
+
+这是依赖特定构建内部接口的非官方 Java 启动扩展。保持原生主机密钥验证，额外核对预设主机公钥。没有修改厂商程序包。版本或测试环境不符时拒绝加载。当前仅支持虚拟机内指定的合成公钥连接。测试用 SSH 服务只回显固定内容并提供样本文件，忽略系统命令。
+
+日常使用还需要在另一套独立 macOS 测试环境中，使用专用测试账号和测试保险库验证真实授权、拒绝授权、密钥选择和客户端兼容性。不能将当前 JAR 当作可安装的 macOS 插件。
