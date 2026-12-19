@@ -68,7 +68,7 @@
 
 ## 从源码构建和测试
 
-`release/package.sh` 和 `release/archive.sh` 构建并打包。`release/tests/transform.sh` 做不启动客户端的静态检查，`release/tests/lifecycle.sh` 检查安装、恢复和资料共用，`release/tests/gui.py` 在沙盒里用临时密钥跑界面场景。命令和所需环境见[候选版验收记录](docs/mac-rc1.md)的「本地复测」。构建需要自行准备 FinalShell 核心文件、JDK、ASM 和 JSch，仓库里不含这些文件。本机构建的产物放在 `build/`，该目录不纳入版本控制。
+`release/package.sh` 和 `release/archive.sh` 构建并打包。`release/tests/transform.sh` 做不启动客户端的静态检查，`release/tests/lifecycle.sh` 检查安装、恢复和资料共用，`release/tests/gui.py` 在沙盒里用临时密钥跑界面场景。命令和所需环境见[候选版验收记录](docs/mac-rc1.md)的「本地复测」。构建需要自行准备 FinalShell 核心文件、JDK、ASM 和 JSch，仓库里不含这些文件，版本、校验值和来源见[构建和测试需要的输入文件](docs/build-inputs.md)。本机构建的产物放在 `build/`，该目录不纳入版本控制。
 
 接入真实 1Password 的测试由人从访达启动程序并操作，配合只监听本机的 `release/tests/loopback_server.py`。不由脚本拉起，因为 1Password 在判断发起请求的应用不在前台时不弹窗。
 
