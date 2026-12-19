@@ -2,9 +2,11 @@
 
 ## macOS 1.1.1 · 本机自用的正式版
 
-[安装与使用](release/使用说明.md)。安装包为 `build/FinalShell-Agent-1.1.1-macOS-arm64.zip`，同目录有校验文件。`build/` 不纳入版本控制。
+[安装与使用](release/使用说明.md)。安装包和校验文件在本仓库的 Releases 页。本机构建的产物放在 `build/`，该目录不纳入版本控制。
 
-Apple 芯片 Mac 可通过独立入口加载非官方进程内扩展。在 FinalShell 菜单中按主机、端口和用户名绑定 1Password 的公钥。双击连接后由 1Password 弹窗授权签名，私钥不进入 FinalShell。程序只加载摘要匹配的本机 FinalShell 核心，不修改原版程序文件。可卸载并恢复。包采用本机临时签名，未公证，不对外分发。
+Apple 芯片 Mac 可通过独立入口加载非官方进程内扩展。在 FinalShell 菜单中按主机、端口和用户名绑定 1Password 的公钥。双击连接后由 1Password 弹窗授权签名，私钥不进入 FinalShell。程序只加载摘要匹配的本机 FinalShell 核心，不修改原版程序文件。可卸载并恢复。包采用本机临时签名，未公证。
+
+本仓库公开供参考。安装包是为作者自己的机器构建的，按原样提供，只适配上面写明的 FinalShell 版本。本项目与 FinalShell、1Password 的开发方没有关联。
 
 **1.1 的变化**　插件版和原版 FinalShell 共用同一份资料目录，首次启动前由管理器确认并完整备份。1Password 没有回应时先提示，90 秒后停止本次连接。1.0.0 使用独立资料目录。
 
