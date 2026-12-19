@@ -35,26 +35,64 @@ import Darwin
         let marker=lifecycle.state.appendingPathComponent("bindings.v1")
         try Data("binding".utf8).write(to:marker)
         try require(try lifecycle.checkedVersion(lifecycle.target)=="0.9.9","install")
+        // A folder left behind by an earlier install must be cleared as well.
+        let stale=lifecycle.state.appendingPathComponent(".prepare-stale")
+        try fm.createDirectory(at:stale,withIntermediateDirectories:false)
         try lifecycle.install(from:fresh)
-        try require(try lifecycle.checkedVersion(lifecycle.target)=="1.0.0","upgrade")
-        let build=NSDictionary(contentsOf:fresh.appendingPathComponent("Contents/Info.plist"))?["CFBundleVersion"] as? String ?? ""
-        try require(!build.isEmpty && lifecycle.label(lifecycle.target)=="1.0.0（构建 \(build)）" &&
+        let info=NSDictionary(contentsOf:fresh.appendingPathComponent("Contents/Info.plist"))
+        let build=info?["CFBundleVersion"] as? String ?? ""
+        let now=info?["CFBundleShortVersionString"] as? String ?? ""
+        try require(!now.isEmpty && now != "0.9.9" && (try lifecycle.checkedVersion(lifecycle.target))==now,"upgrade")
+        try require(!build.isEmpty && lifecycle.label(lifecycle.target)=="\(now)（构建 \(build)）" &&
                     lifecycle.label(old)=="0.9.9（构建 \(build)）" && lifecycle.label(named("missing"))=="未知版本",
                     "version label shows the build number")
         try denied("modified package blocked"){try lifecycle.install(from:invalid)}
-        try require(try lifecycle.checkedVersion(lifecycle.target)=="1.0.0","failed update preserves active build")
+        try require(try lifecycle.checkedVersion(lifecycle.target)==now,"failed update preserves active build")
+        try require(try fm.contentsOfDirectory(atPath:lifecycle.state.path).filter{$0.hasPrefix(".prepare-")}.isEmpty,"no staging folder left behind")
         try lifecycle.restore()
         try require(try lifecycle.checkedVersion(lifecycle.target)=="0.9.9","restore previous version")
         try lifecycle.restore()
-        try require(try lifecycle.checkedVersion(lifecycle.target)=="1.0.0","reverse restore")
+        try require(try lifecycle.checkedVersion(lifecycle.target)==now,"reverse restore")
         try lifecycle.uninstall()
         try require(!lifecycle.installed,"uninstall")
         try lifecycle.uninstall()
         try require(!lifecycle.installed,"uninstall repeated")
         try lifecycle.restore()
-        try require(try lifecycle.checkedVersion(lifecycle.target)=="1.0.0","restore after uninstall")
+        try require(try lifecycle.checkedVersion(lifecycle.target)==now,"restore after uninstall")
         try require(try Data(contentsOf:marker)==Data("binding".utf8),"mapping intact")
         try require(try Data(contentsOf:realMarker)==Data("untouched".utf8),"original profile unchanged")
+        // One list for both clients: the plugin client reads and writes the original client's data.
+        func text(_ url:URL)->String? {(try? Data(contentsOf:url)).flatMap{String(data:$0,encoding:.utf8)}}
+        func copies()throws->[String] {try fm.contentsOfDirectory(atPath:lifecycle.state.path).filter{$0.hasPrefix("DataBackup-")}}
+        let data=lifecycle.original, entry=lifecycle.linked
+        try fm.createDirectory(at:entry.appendingPathComponent("conn"),withIntermediateDirectories:true)
+        try Data("own".utf8).write(to:entry.appendingPathComponent("conn/mine.json"))
+        try fm.createDirectory(at:data.appendingPathComponent("update"),withIntermediateDirectories:false)
+        try Data("installer".utf8).write(to:data.appendingPathComponent("update/package.pkg"))
+        try fm.createDirectory(at:data.appendingPathComponent("conn"),withIntermediateDirectories:false)
+        try Data("server".utf8).write(to:data.appendingPathComponent("conn/one.json"))
+        try require(try !lifecycle.shared(),"separate data before sharing")
+        let copy=try lifecycle.share()
+        try require(try lifecycle.shared() && (try fm.destinationOfSymbolicLink(atPath:entry.path))==data.path,"plugin client uses the original data")
+        try require(text(realMarker)=="untouched" && text(data.appendingPathComponent("conn/one.json"))=="server","sharing leaves the original data as it was")
+        try require(copy != nil && text(copy!.appendingPathComponent("config.json"))=="untouched" &&
+                    text(copy!.appendingPathComponent("conn/one.json"))=="server" &&
+                    !lifecycle.exists(copy!.appendingPathComponent("update")),"original data copied aside before sharing")
+        let aside=try fm.contentsOfDirectory(atPath:entry.deletingLastPathComponent().path).filter{$0.hasPrefix("FinalShell.standalone-")}
+        try require(aside.count==1 && text(entry.deletingLastPathComponent().appendingPathComponent(aside[0]+"/conn/mine.json"))=="own","earlier separate list kept")
+        try Data("written by plugin client".utf8).write(to:entry.appendingPathComponent("probe"))
+        try require(text(data.appendingPathComponent("probe"))=="written by plugin client","changes land in the original data")
+        try require(try lifecycle.share()==nil && (try copies()).count==1,"sharing twice changes nothing")
+        let odd=Lifecycle(base:named("Odd"))
+        try fm.createDirectory(at:odd.linked.deletingLastPathComponent(),withIntermediateDirectories:true)
+        try fm.createSymbolicLink(at:odd.linked,withDestinationURL:named("elsewhere"))
+        try denied("foreign data entry blocked"){try odd.share()}
+        let turned=Lifecycle(base:named("Turned"))
+        try fm.createDirectory(at:turned.original.deletingLastPathComponent(),withIntermediateDirectories:true)
+        try fm.createDirectory(at:named("elsewhere"),withIntermediateDirectories:false)
+        try fm.createSymbolicLink(at:turned.original,withDestinationURL:named("elsewhere"))
+        try denied("redirected original data blocked"){try turned.share()}
+        try require(try fm.contentsOfDirectory(atPath:named("elsewhere").path).isEmpty && !turned.exists(turned.linked),"blocked sharing writes nothing")
         let stranger=Lifecycle(base:named("Other"))
         try fm.createDirectory(at:stranger.target,withIntermediateDirectories:true)
         try denied("foreign app uninstall blocked"){try stranger.uninstall()}
@@ -63,7 +101,7 @@ import Darwin
         try fm.createDirectory(at:link.apps,withIntermediateDirectories:true)
         try fm.createSymbolicLink(at:link.target,withDestinationURL:lifecycle.target)
         try denied("symlink uninstall blocked"){try link.uninstall()}
-        try require(try lifecycle.checkedVersion(lifecycle.target)=="1.0.0","original install intact")
+        try require(try lifecycle.checkedVersion(lifecycle.target)==now,"original install intact")
         let running=lifecycle.state.appendingPathComponent("running.lock")
         let f=Darwin.open(running.path,O_RDWR)
         guard f>=0,lockf(f,F_TLOCK,0)==0 else{throw Problem("lock failed")}

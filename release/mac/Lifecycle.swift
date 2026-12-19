@@ -18,6 +18,9 @@ struct Lifecycle {
     var state: URL { base.appendingPathComponent("Library/Application Support/FinalShellAgent") }
     var backups: URL { state.appendingPathComponent(".Recovery.noindex") }
     var profile: URL { state.appendingPathComponent("Profile") }
+    // The original client's own data, and the place where the plugin client looks for its data.
+    var original: URL { base.appendingPathComponent("Library/FinalShell") }
+    var linked: URL { profile.appendingPathComponent("Library/FinalShell") }
     var installed: Bool { exists(target) }
 
     func exists(_ url:URL) -> Bool {
@@ -118,9 +121,14 @@ struct Lifecycle {
             guard source.path != target.path else {throw Problem("当前已是安装版。")}
             _=try checkedVersion(source)
             if installed {_=try checkedVersion(target)}
+            // Earlier versions left their empty staging folder behind. rmdir only removes empty ones.
+            for name in try fm.contentsOfDirectory(atPath:state.path) where name.hasPrefix(".prepare-") {
+                _=rmdir(state.appendingPathComponent(name).path)
+            }
             // Copy completely outside the active path, then use an atomic rename.
             let staging=state.appendingPathComponent(".prepare-"+UUID().uuidString)
             try ensure(staging)
+            defer { try? fm.removeItem(at:staging) }
             let pending=staging.appendingPathComponent(Self.appName)
             try fm.copyItem(at:source,to:pending)
             _=try checkedVersion(pending)
@@ -140,6 +148,48 @@ struct Lifecycle {
         try locked {
             guard let old=try recent() else { throw Problem("没有可恢复的插件版本。") }
             try activate(old)
+        }
+    }
+    /// Whether the plugin client already uses the original client's data.
+    func shared() throws -> Bool {
+        var meta=stat()
+        guard lstat(linked.path,&meta)==0, (meta.st_mode & S_IFMT)==S_IFLNK else { return false }
+        guard (try? fm.destinationOfSymbolicLink(atPath:linked.path))==original.path else {
+            throw Problem("插件的资料入口指向了其他位置，已停止。")
+        }
+        return true
+    }
+    /// Makes the plugin client use the original client's data, so both show one list.
+    /// First copies that data aside. A separate list kept by earlier versions is set aside, not deleted.
+    /// Returns the folder holding the copy, or nil when nothing had to change.
+    @discardableResult func share() throws -> URL? {
+        try locked {
+            if try shared() { return nil }
+            try ensure(original)
+            let library=profile.appendingPathComponent("Library")
+            try ensure(library)
+            let clock=DateFormatter()
+            clock.locale=Locale(identifier:"en_US_POSIX")
+            clock.dateFormat="yyyyMMdd-HHmmss"
+            let stamp=clock.string(from:Date())
+            var copy:URL?
+            // Downloaded installers and scratch files are not part of the user's records.
+            let records=try fm.contentsOfDirectory(atPath:original.path).filter{!["update","temp"].contains($0)}
+            if !records.isEmpty {
+                let folder=state.appendingPathComponent("DataBackup-"+stamp)
+                guard !exists(folder) else { throw Problem("备份目录已存在，请稍后再试。") }
+                try ensure(folder)
+                for name in records {
+                    try fm.copyItem(at:original.appendingPathComponent(name),to:folder.appendingPathComponent(name))
+                }
+                copy=folder
+            }
+            if exists(linked) {
+                try requireDirectory(linked)
+                try move(linked,library.appendingPathComponent("FinalShell.standalone-"+stamp),swap:false)
+            }
+            guard symlink(original.path,linked.path)==0, try shared() else { throw Problem("无法建立资料入口。") }
+            return copy
         }
     }
     func clientPath() throws -> URL {

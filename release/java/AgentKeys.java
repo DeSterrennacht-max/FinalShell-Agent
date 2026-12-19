@@ -27,9 +27,12 @@ public final class AgentKeys implements So {
         s.P(repo);
         s.G("PreferredAuthentications","publickey");
         s.G("userauth.publickey","com.AgentPublicKey");
-        // The bundled client selects a handler from its saved authentication mode.
-        // Bound targets must never fall back to passwords or interactive questions.
-        for(String kind:List.of("password","keyboard-interactive","gssapi-with-mic"))
+        // The bundled client selects a handler from its saved authentication mode, so a
+        // connection saved with a password asks for the password handler. A bound target
+        // signs with its key there too. The saved password is never sent.
+        s.G("userauth.password","com.AgentPublicKey");
+        // Bound targets must never fall back to interactive questions.
+        for(String kind:List.of("keyboard-interactive","gssapi-with-mic"))
             s.G("userauth."+kind,"com.DenyFallback");
     }
     static AgentKeys verified(z3 s){
@@ -68,7 +71,7 @@ public final class AgentKeys implements So {
             requireBound();
             if(!AgentPublicKey.allowed(choice.algorithm()).contains(algorithm)||!signed.compareAndSet(false,true))
                 throw new SecurityException("Invalid or repeated signing request");
-            byte[] answer=key.getSignature(request,algorithm);
+            byte[] answer=Integration.sign(()->key.getSignature(request,algorithm));
             if(answer==null||answer.length==0)
                 throw Integration.reject("1Password 未返回签名。已停止本次连接，请准备好后重新连接。");
             return answer;

@@ -4,7 +4,7 @@ umask 077
 cd "$(dirname "$0")/.."
 : "${M:?set private staging directory}"
 source_dir=$(cat "$M/current")
-name="FinalShell-Agent-1.0.0-macOS-arm64"
+name="FinalShell-Agent-1.1.0-macOS-arm64"
 drop=$(mktemp -d "$M/drop.XXXXXXXX")
 root="$drop/$name"
 mkdir "$root" "$drop/extracted"

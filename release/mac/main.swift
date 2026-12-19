@@ -21,8 +21,8 @@ func inform(_ heading:String,_ body:String){_=message(heading,body,["好"])}
 func run() throws {
     let installed=manager.installed
     let same=source.path==manager.target.path
-    let copy="原 FinalShell 保持不变。插件版有独立连接列表，首次使用请新建连接，选择公钥认证并按 ⇧⌘K 绑定 1Password 密钥。"
-    let fallback="专用连接资料和密钥绑定将保留，日后可从安装包恢复。"
+    let copy="原 FinalShell 程序保持不变。插件版和原版共用同一份资料，服务器列表和保存的密码都在。要用指纹登录的服务器，在插件版里按 ⇧⌘K 绑定 1Password 密钥。"
+    let fallback="密钥绑定将保留，日后可从安装包恢复。服务器资料一直在原版 FinalShell 里，不受影响。"
     _=try manager.checkedVersion(source)
     let version=manager.label(source)
     let previous=try? manager.recent()
@@ -62,6 +62,13 @@ func run() throws {
     case "启动 FinalShell":
         if NSWorkspace.shared.runningApplications.contains(where:{$0.bundleURL?.lastPathComponent.lowercased()=="finalshell.app"}) {
             throw Problem("请先正常退出原 FinalShell，以免两个实例互相影响。")
+        }
+        if !(try manager.shared()) {
+            let detail="从这一版起，插件版直接使用原版 FinalShell 的资料。服务器列表、保存的密码、命令历史和快捷命令都是同一份，在任一边改动，两边都会看到。\n\n切换前会先把原版资料完整备份到插件资料目录下的 DataBackup 文件夹。插件版此前单独保存的连接列表会原样留存，不再使用。"
+            if message("与原版 FinalShell 共用资料？",detail,["取消","备份并共用"],caution:true) != 1 {return}
+            if let saved=try manager.share() {
+                inform("已备份并切换","原版资料的备份在：\n"+saved.path+"\n\n接下来启动 FinalShell。")
+            }
         }
         let client=try manager.clientPath()
         let proc=try manager.locked{() -> Process in

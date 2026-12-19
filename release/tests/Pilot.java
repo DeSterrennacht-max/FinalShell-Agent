@@ -30,7 +30,7 @@ public final class Pilot {
     }
     static boolean editing,edited,trust;
     static String pin;
-    static boolean opened,selected,accepted,done,menu;
+    static boolean opened,selected,accepted,done,menu,hinted,ending;
     static String mode=System.getProperty("it.mode");
     static boolean enrollment=Set.of("mixed","inspect","touch").contains(mode);
     static Path base=Path.of(System.getProperty("fsagent.base"));
@@ -55,13 +55,24 @@ public final class Pilot {
                 }
             }
             if("FinalShell Agent".equals(title(w)) && w instanceof JDialog){
-                for(Component item:nodes(w))if(item instanceof JLabel text){
-                    String msg=String.valueOf(text.getText());
+                for(Component item:nodes(w))if(item instanceof JLabel||item instanceof JTextArea){
+                    String msg=item instanceof JLabel text?String.valueOf(text.getText()):((JTextArea)item).getText();
+                    if(msg.contains("正在等待 1Password")&&!hinted){
+                        hinted=true;System.out.println("CHECK waiting hint shown");
+                        if(mode.equals("stall-stop")){
+                            for(Component c:nodes(w))if(c instanceof JButton b&&"停止等待".equals(b.getText())){b.doClick();settle();return;}
+                            fail("no stop button");
+                        }
+                    }
+                    if(msg.contains("没有回应")){
+                        if(!mode.equals("stall"))fail("unexpected timeout notice");
+                        if(!ending){settle();return;}
+                    }
                     if(msg.contains("主机指纹不匹配"))complete("bad-pin");
                     if(msg.contains("找不到已绑定"))complete(Set.of("offline","alias").contains(mode)?mode:"missing");
                     if(msg.contains("服务器未接受"))complete("rejected");
                     if(msg.contains("未返回签名"))complete("denied");
-                    if(msg.contains("请在 FinalShell"))complete("password-block");
+                    if(msg.contains("只用绑定的密钥登录"))complete("fallback-block");
                 }
             }
             if(title(w).contains("选择私钥")&&mode.equals("unbound"))complete("unbound");
@@ -126,6 +137,16 @@ public final class Pilot {
             }
         }
     }
+    // After the wait ends, the signing request must be gone and no credentials dialog may follow.
+    static void settle(){
+        ending=true;
+        var end=new javax.swing.Timer(1500,e->{
+            if(!hinted)fail("no waiting hint");
+            if(Thread.getAllStackTraces().keySet().stream().anyMatch(t->t.isAlive()&&"fsagent-sign".equals(t.getName())))fail("signing request still pending");
+            System.out.println("CHECK signing request stopped");complete(mode);
+        });
+        end.setRepeats(false);end.start();
+    }
     static void fail(String reason){System.out.println("CHECK stopped "+reason);Runtime.getRuntime().halt(70);}
     public static void premain(String options) throws Exception {
         if(!base.toString().matches("/private/tmp/fa-[A-Za-z0-9_-]+"))throw new SecurityException();
@@ -136,6 +157,18 @@ public final class Pilot {
           throw new SecurityException("unexpected other port");
         }catch(SocketException e){if(!e.getMessage().contains("not permitted")&&!e.getMessage().contains("Permission denied"))throw e;}
         System.out.println("CHECK sandbox");
+        // The host is already known to the client, so no host key question will come up.
+        if("known-rsa-pinned".equals(mode))accepted=true;
+        if(mode.startsWith("stall")){
+            // Shorten the waits so the scenario fits its time budget.
+            try{
+                Class<?> c=Class.forName("fsagent.Integration");
+                for(var e:Map.of("HINT_MS",2000L,"LIMIT_MS",7000L).entrySet()){
+                    var f=c.getDeclaredField(e.getKey());f.setAccessible(true);f.setLong(null,e.getValue());
+                }
+                System.out.println("CHECK short waits set");
+            }catch(ReflectiveOperationException e){System.out.println("CHECK no wait settings in this build");}
+        }
 
         byte[] host=Base64.getDecoder().decode(Files.readString(base.resolve("input/host.pub")).strip().split("\\s+")[1]);
         pin="SHA256:"+Base64.getEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(host));
