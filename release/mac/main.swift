@@ -38,7 +38,7 @@ func run() throws {
     }
     options.append("退出")
     let heading=installed ? "FinalShell Agent  ·  已安装 "+(try manager.checkedVersion(manager.target)) : "安装 FinalShell Agent"
-    let body="本地候选版 RC1 · Apple 芯片 Mac · "+version+"\n\n"+copy
+    let body="本地候选版 RC3 · Apple 芯片 Mac · "+version+"\n\n"+copy
     let index=message(heading,body,options)
     guard options.indices.contains(index) else{return}
     switch options[index] {
