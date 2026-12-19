@@ -71,7 +71,10 @@ async def terminal(process):
         process.exit(0)
         return
     log('SHELL opened')
-    process.stdout.write('LOCAL TEST SERVER - LOGIN OK\r\nNothing runs here. Close the tab to end.\r\n')
+    process.stdout.write('LOCAL TEST SERVER - LOGIN OK\r\n'
+                         '本机测试服务：这里不执行任何命令。\r\n'
+                         '输入 drop 再按回车，可以模拟一次断线。\r\n')
+    typed = ''
     while True:
         try:
             data = await process.stdin.read(64)
@@ -80,6 +83,14 @@ async def terminal(process):
         if not data:
             break
         process.stdout.write(data.replace('\r', '\r\n'))
+        typed = (typed + data)[-16:]
+        if data.endswith(('\r', '\n')):
+            if typed.strip().endswith('drop'):
+                # Cut the connection without a clean SSH goodbye, like a network failure.
+                log('DROP requested from the terminal')
+                process.get_extra_info('connection').abort()
+                return
+            typed = ''
     process.exit(0)
 
 
@@ -87,6 +98,11 @@ class Files(asyncssh.SFTPServer):
     def __init__(self, channel):
         log('SFTP opened')
         super().__init__(channel, chroot=str(files))
+
+    def open(self, path, pflags, attrs):
+        name = os.path.basename(path.decode('utf-8', 'replace'))
+        log('SFTP ' + ('write ' if pflags & asyncssh.constants.FXF_WRITE else 'read ') + name)
+        return super().open(path, pflags, attrs)
 
 
 async def main():
