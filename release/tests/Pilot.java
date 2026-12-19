@@ -69,7 +69,8 @@ public final class Pilot {
                         if(!ending){settle();return;}
                     }
                     if(msg.contains("主机指纹不匹配"))complete("bad-pin");
-                    if(msg.contains("找不到已绑定"))complete(Set.of("offline","alias").contains(mode)?mode:"missing");
+                    if(msg.contains("找不到已绑定"))complete("alias".equals(mode)?"alias":"missing");
+                    if(msg.contains("1Password 没有应答"))complete("offline");
                     if(msg.contains("服务器未接受"))complete("rejected");
                     if(msg.contains("未返回签名"))complete("denied");
                     if(msg.contains("把认证方法改为"))complete("password-block");
@@ -157,6 +158,17 @@ public final class Pilot {
           throw new SecurityException("unexpected other port");
         }catch(SocketException e){if(!e.getMessage().contains("not permitted")&&!e.getMessage().contains("Permission denied"))throw e;}
         System.out.println("CHECK sandbox");
+        // Never start a real program from a test. Record the request, and keep the wait short.
+        try{
+            Class<?> source=Class.forName("fsagent.AgentSource");
+            var wait=source.getDeclaredField("WAKE_MS");wait.setAccessible(true);wait.setLong(null,3000L);
+            var how=source.getDeclaredField("WAKE");how.setAccessible(true);
+            Path flag=Path.of(System.getProperty("user.home")).getParent().resolve("wake.requested");
+            how.set(null,(Runnable)()->{
+                try{Files.writeString(flag,"1");}catch(Exception e){System.out.println("CHECK wake flag failed");}
+                System.out.println("CHECK wake requested");
+            });
+        }catch(ReflectiveOperationException e){System.out.println("CHECK no wake settings in this build");}
         // The host is already known to the client, so no host key question will come up.
         if("known-rsa-pinned".equals(mode))accepted=true;
         if(mode.startsWith("stall")){

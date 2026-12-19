@@ -138,7 +138,15 @@ async def case(mode):
             await asyncio.sleep(.02)
         for key in keys:
             subprocess.run(['/usr/bin/ssh-add','-t','90','-'],input=key.export_private_key(),env={**env,'SSH_AUTH_SOCK':str(real)},capture_output=True,check=True)
-        upstream=await asyncio.start_unix_server(proxy,str(real.with_name('disabled.sock') if mode=='offline' else agent))
+        # 'offline' and 'wake': nothing listens on the agent socket, as when 1Password is not running.
+        # In 'wake' the agent comes up once the plugin has asked for 1Password to be opened.
+        asleep=mode in ('offline','wake')
+        upstream=await asyncio.start_unix_server(proxy,str(real.with_name('disabled.sock') if asleep else agent))
+        late=[]
+        async def waker():
+            while not (state/'wake.requested').exists():await asyncio.sleep(.1)
+            late.append(await asyncio.start_unix_server(proxy,str(agent)))
+        waking=asyncio.create_task(waker()) if mode=='wake' else None
         server=await asyncssh.listen('127.0.0.1',port,config=None,server_factory=Server,server_host_keys=hostkeys,
             process_factory=terminal,sftp_factory=Files,allow_scp=False,login_timeout=28)
         java=jre/'bin/java'
@@ -162,14 +170,18 @@ async def case(mode):
         try:out=(await asyncio.wait_for(proc.communicate(),34))[0].decode(errors='replace')
         finally:
             if proc.returncode is None:proc.kill();await proc.wait()
+            if waking:waking.cancel()
+            for extra in late:extra.close()
             server.close();upstream.close();await server.wait_closed();await upstream.wait_closed()
         (envroot/(mode+'.log')).write_text(out)
-        ok=mode in ('ed','rsa','editor','shared','known-rsa-pinned')
+        ok=mode in ('ed','rsa','editor','shared','known-rsa-pinned','wake')
         # 'known-rsa': the client keeps using the host key type it already trusts, so the pinned
         # Ed25519 fingerprint does not match and nothing is sent to the agent.
         expect='connected' if ok or mode=='password' else 'bad-pin' if mode=='known-rsa' else mode
         passed=(proc.returncode==0 and 'CHECK sandbox' in out and 'CHECK native extension menu' in out and
                 ('CHECK ephemeral host verified' in out)==(not mode.startswith('known-rsa')) and 'RESULT '+expect in out and not {'WRONG','INVALID'}.intersection(events))
+        # 1Password is asked to open exactly once when nothing answers, and never otherwise.
+        passed=passed and out.count('CHECK wake requested')==(1 if asleep else 0)
         if ok:
             passed=passed and events.count('auth')==1 and events.count('sign')==1 and {'shell','sftp'}.issubset(events)
         elif mode=='password':
@@ -201,5 +213,5 @@ async def case(mode):
         if p.poll() is None:p.terminate();p.wait(timeout=4)
 if __name__=='__main__':
     compile_pilot()
-    tests=sys.argv[1:] or ['editor','cancel-pin','ed','rsa','rejected','offline','unbound','missing','bad-pin','password-block','denied','alias','shared','password','stall','stall-stop','known-rsa','known-rsa-pinned']
+    tests=sys.argv[1:] or ['editor','cancel-pin','ed','rsa','rejected','offline','unbound','missing','bad-pin','password-block','denied','alias','shared','password','stall','stall-stop','known-rsa','known-rsa-pinned','wake']
     sys.exit(0 if all([asyncio.run(case(s)) for s in tests]) else 1)

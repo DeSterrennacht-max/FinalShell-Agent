@@ -60,6 +60,7 @@ public final class AgentKeys implements So {
     @Override public Vector<V4> R(){
         requireBound();
         try{return new Vector<>(List.of(new Key(Integration.source().lookup(choice))));}
+        catch(AgentSource.Asleep quiet){throw Integration.reject("1Password 没有应答。已尝试打开它，但没有等到它的 SSH Agent。\n请确认 1Password 已启动，并在它的「设置 → 开发者」里开启了 SSH Agent，然后重新连接。");}
         catch(Exception e){throw Integration.reject("找不到已绑定的密钥。请打开 1Password 并检查 SSH Agent 中的密钥。");}
     }
     private final class Key implements V4 {

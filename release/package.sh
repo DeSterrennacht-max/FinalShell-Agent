@@ -45,8 +45,8 @@ cat > "$PAYLOAD/Info.plist" <<'INFO'
 <key>CFBundleIconFile</key><string>Agent</string>
 <key>CFBundleName</key><string>FinalShell Agent</string>
 <key>CFBundleDisplayName</key><string>FinalShell Agent</string>
-<key>CFBundleVersion</key><string>10120</string>
-<key>CFBundleShortVersionString</key><string>1.1.2</string>
+<key>CFBundleVersion</key><string>10200</string>
+<key>CFBundleShortVersionString</key><string>1.2.0</string>
 <key>FSAgentProduct</key><string>FSAgent.local.v1</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
