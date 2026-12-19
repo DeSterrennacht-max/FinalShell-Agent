@@ -68,7 +68,7 @@
 
 ## 从源码构建和测试
 
-`release/package.sh` 和 `release/archive.sh` 构建并打包。`release/tests/transform.sh` 做不启动客户端的静态检查，`release/tests/lifecycle.sh` 检查安装、恢复和资料共用，`release/tests/gui.py` 在沙盒里用临时密钥跑界面场景。命令和所需环境见[候选版验收记录](docs/mac-rc1.md)的「本地复测」。构建需要自行准备 FinalShell 核心文件、JDK、ASM 和 JSch，仓库里不含这些文件，版本、校验值和来源见[构建和测试需要的输入文件](docs/build-inputs.md)。本机构建的产物放在 `build/`，该目录不纳入版本控制。
+`release/package.sh` 和 `release/archive.sh` 构建并打包。`release/tests/transform.sh` 做不启动客户端的静态检查，`release/tests/lifecycle.sh` 检查安装、恢复和资料共用，`release/tests/gui.py` 在沙盒里用临时密钥跑界面场景。命令和所需环境见[候选版验收记录](docs/mac-rc1.md)的「本地复测」。可下载[完整构建输入归档](https://github.com/DeSterrennacht-max/FinalShell-Agent/releases/tag/build-inputs-2026-12-19)，也可按[构建输入清单](docs/build-inputs.md)自行准备。本机构建的产物放在 `build/`，该目录不纳入版本控制。
 
 接入真实 1Password 的测试由人从访达启动程序并操作，配合只监听本机的 `release/tests/loopback_server.py`。不由脚本拉起，因为 1Password 在判断发起请求的应用不在前台时不弹窗。
 
@@ -81,3 +81,7 @@
 - **1.0.0**　第一个正式版，使用独立的资料目录。
 
 候选版和早期原型的记录在 [`docs/`](docs/) 里，其中[虚拟机原型的说明](docs/prototype-0.1.0-vm.md)原先写在本页。
+
+## 历史开发分支
+
+[archive/rc2-wip](https://github.com/DeSterrennacht-max/FinalShell-Agent/tree/archive/rc2-wip) 保留 RC2 的交接快照。[archive/rc2-fixes](https://github.com/DeSterrennacht-max/FinalShell-Agent/tree/archive/rc2-fixes) 保留后续的会话绑定修复和回环测试工具。两条分支仅供追溯，日常安装请下载[最新正式版](https://github.com/DeSterrennacht-max/FinalShell-Agent/releases/latest)。
